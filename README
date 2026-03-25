@@ -1,0 +1,109 @@
+# Архитектура проекта
+
+```
+minigram
+├── messenger_service/        # Основной сервис обмена сообщениями
+│   ├── auth_stub/            # Модуль интеграции с внешним сервисом авторизации
+│   ├── chats/                # Управление комнатами чатов и участниками
+│   ├── chat_messages/        # Обработка и хранение текстового контента
+│   ├── config/               # Настройки Django-приложения и ASGI/WSGI
+│   └── websocket/            # Логика real-time взаимодействия (Consumers)
+├── docker-compose.yml        # Конфигурация Docker Compose для всех сервисов
+├── manage.py                 # Утилита управления Django-проектом
+├── requirements.txt          # Список зависимостей Python (Django, Channels)
+├── .env                      # Переменные окружения (секреты, порты)
+└── .env.local                # Локальные настройки окружения
+```
+
+# Запуск
+
+1. Создайте файл .env в корне проекта:
+
+```
+POSTGRES_DB=messenger
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_HOST=db
+POSTGRES_PORT=5432
+```
+
+2. Выполните запуск Docker
+
+```# Запуск в фоне
+docker-compose up -d
+
+# Запуск с логами
+docker-compose up
+
+# Пересборка образов
+docker-compose up --build
+```
+
+# API Endpoints
+
+1. Получить сообщения чата
+[GET /api/chats/{chat_id}/messages/]
+```
+Ответ:
+[
+  {
+    "id": 1,
+    "text": "Привет",
+    "sender_id": 2,
+    "created_at": "2026-03-06T12:00:00"
+  }
+]
+```
+2. Отправить сообщение
+[POST /api/messages/]
+```
+Тело:
+{
+  "chat_id": 1,
+  "text": "Привет"
+}
+```
+3. Отметить сообщение как прочитанное
+[POST /api/messages/read/]
+```
+Тело:
+{
+  "message_id": 1
+}
+```
+
+# WebSocket API
+
+WebSocket работает только для авторизованных пользователей.
+
+## Подключение
+[ws://localhost:8000/ws/chat/<chat_id>/]
+
+1. Отправка сообщения
+```
+{ "type": "message", "text": "Привет" }
+```
+2. Получение сообщения
+```
+{ "type": "message", "messageId": 1, "text": "Привет", "userId": 2, "createdAt": "2026-03-22 10:00:00" }
+```
+3. Пользователь печатает
+Отправка
+```
+{
+  "type": "typing"
+}
+```
+Получение
+```
+{ "type": "typing", "userId": 2 }
+```
+4. Прочтение сообщения
+Отправка
+```
+{ "type": "read", "message_id": 1 }
+```
+Получение
+```
+{ "type": "read", "message_id": 1 }
+```
