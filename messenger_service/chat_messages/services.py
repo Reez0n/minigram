@@ -1,12 +1,22 @@
 from .models import Message, MessageStatus
 from chats.models import ChatParticipant
+from chats.services import get_or_create_private_chat
 
 
-def send_message(chat_id, sender_id, receiver_id, text):
+def send_message(sender_id, receiver_id, text):
+
+    chat = get_or_create_private_chat(sender_id, receiver_id)
+
+    if not ChatParticipant.objects.filter(
+        chat=chat,
+        user_id=sender_id
+    ).exists():
+        raise Exception("User has no access to this chat")
 
     message = Message.objects.create(
-        chat_id=chat_id,
+        chat=chat,
         sender_id=sender_id,
+        receiver_id=receiver_id,
         text=text
     )
 
