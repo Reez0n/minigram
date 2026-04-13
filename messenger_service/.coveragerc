@@ -1,0 +1,8 @@
+[run]
+source = .
+omit =
+    */tests/*
+    manage.py
+    */asgi.py
+    */wsgi.py
+    */routing.py

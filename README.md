@@ -7,10 +7,14 @@ minigram
 │   ├── chats/                # Управление чатами и участниками
 │   ├── chat_messages/        # Работа с сообщениями
 │   ├── config/               # Django конфигурация (ASGI/WSGI)
+│   ├── tests/                # Тесты (pytest)
 │   └── websocket/            # WebSocket (real-time логика)
 ├── docker-compose.yml        # Docker Compose конфигурация
+├── .coveragerc               # Настройки pytest
 ├── manage.py                 # Django CLI
+├── pytest.ini                # Настройки pytest
 ├── requirements.txt          # Python зависимости
+├── requirements_tests.txt    # Pytest зависимости
 ├── .env                      # Переменные окружения
 └── .env.local                # Локальные настройки
 ```
@@ -151,4 +155,11 @@ ws://localhost:8000/ws/chat/<chat_id>/
 **Получение:**
 ```json
 { "type": "read", "message_id": 1 }
+```
+
+---
+
+## Запуск тестов
+```bash
+python -m pytest --tb=long -v
 ```
