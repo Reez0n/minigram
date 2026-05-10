@@ -11,7 +11,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 import os
 from pathlib import Path
-
+from datetime import timedelta
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -25,7 +25,12 @@ SECRET_KEY = 'django-insecure-@y2@#w&55ci7ttv@mqq8dnk)vy^vl9o*_z62k*s-@+pc=j!lj*
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+   'host.docker.internal',
+    'localhost',
+    '127.0.0.1',
+    'django',  # имя сервиса в docker-compose
+]
 
 
 # Application definition
@@ -59,6 +64,18 @@ MIDDLEWARE = [
     "auth_stub.middleware.DevAuthMiddleware",
 ]
 
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "auth_stub.authentication.GoJWTAuthentication",
+    )
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(days=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
+}
+
+
 ROOT_URLCONF = 'config.urls'
 
 TEMPLATES = [
@@ -90,15 +107,18 @@ CHANNEL_LAYERS = {
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": "messenger",
-        "USER": "postgres",
-        "PASSWORD": "postgres",
-        "HOST": "db",
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.getenv("POSTGRES_DB", "messenger"),
+        "USER": os.getenv("POSTGRES_USER", "postgres"),
+        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "postgres"),
+        "HOST": "localhost", # Внутри докера обращаемся по имени сервиса
         "PORT": "5432",
     }
 }
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
 USER_SERVICE_URL = os.getenv("USER_SERVICE_URL", "http://127.0.0.1:8001/api")
 
@@ -132,7 +152,7 @@ USE_I18N = True
 
 USE_TZ = True
 
-
+JWT_SECRET_KEY = os.getenv("JWT_SECRET", "super-secret-key-123super-secret-key-123")
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 

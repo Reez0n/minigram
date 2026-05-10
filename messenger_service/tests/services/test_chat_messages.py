@@ -13,17 +13,17 @@ class TestSendMessage:
         """Мок чата."""
 
         class FakeChat:
-            id = 1
+            id = 123
 
         return FakeChat()
 
     @pytest.fixture
     def sender_id(self):
-        return 1
+        return 2
 
     @pytest.fixture
     def receiver_id(self):
-        return 2
+        return 3
 
     @pytest.fixture
     def mock_chat_service(self, chat):
@@ -43,7 +43,6 @@ class TestSendMessage:
             assert MessageStatus.objects.count() == 2
             assert message.text == "hello"
             assert message.sender_id == sender_id
-            assert message.receiver_id == receiver_id
 
     def test_send_message_no_access(self, mock_chat_service, sender_id, receiver_id):
         """Проверка исключения, когда пользователь не имеет доступ к чату."""

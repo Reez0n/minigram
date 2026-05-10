@@ -1,12 +1,14 @@
-from unittest import mock
-
 import pytest
-from chat_messages.models import Message
+from chat_messages.models import Message, MessageAttachment, Reaction
 from chat_messages.services import send_message
-from chat_messages.views import MessageHistoryView, SendMessageView
+from chat_messages.views import AddReactionView, MessageHistoryView, SendMessageView
 from chats.models import Chat, ChatParticipant
-from django.test import RequestFactory
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
+from rest_framework.test import APIRequestFactory, force_authenticate
+
+User = get_user_model()
 
 
 @pytest.mark.django_db
@@ -14,59 +16,242 @@ class TestSendMessageView:
 
     @pytest.fixture
     def factory(self):
-        """RequestFactory для создания запросов."""
-        return RequestFactory()
+        return APIRequestFactory()
 
     @pytest.fixture
     def view(self):
-        """Экземпляр view."""
         return SendMessageView.as_view()
 
     @pytest.fixture
-    def sender_id(self):
-        """id отправителя."""
-        return 1
+    def user(self):
+        return User.objects.create(username="testuser")
 
     @pytest.fixture
-    def receiver_id(self):
-        """id получателя."""
-        return 2
-
-    @pytest.fixture
-    def private_chat(self, sender_id, receiver_id):
-        """Создание приватного чата и добавление обоих участников."""
+    def chat(self, user):
         chat = Chat.objects.create(type=Chat.PRIVATE)
-        ChatParticipant.objects.create(chat=chat, user_id=sender_id)
-        ChatParticipant.objects.create(chat=chat, user_id=receiver_id)
+        ChatParticipant.objects.create(chat=chat, user_id=user.id)
         return chat
 
-    @pytest.mark.django_db
-    def test_send_message_success(
-        self, factory, view, private_chat, sender_id, receiver_id
-    ):
-        """Проверка успешной отправки сообщения и его получения."""
-        payload = {"receiverId": receiver_id, "text": "Hello!"}
-        request = factory.post("/send-message/", payload, format="json")
+    def test_send_text_message(self, factory, view, user, chat):
+        request = factory.post(
+            "/messages/send/",
+            {
+                "text": "Hello world",
+                "receiverId": 2,
+            },
+        )
+        force_authenticate(request, user=user)
+
         response = view(request)
 
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data["text"] == "Hello!"
-        assert response.data["senderId"] == sender_id
-        assert response.data["receiverId"] == receiver_id
+        assert response.status_code == status.HTTP_201_CREATED
+        assert Message.objects.count() == 1
 
-        message = Message.objects.get(id=response.data["id"])
-        assert message.text == "Hello!"
-        assert message.chat == private_chat
+        msg = Message.objects.first()
+        assert msg.text == "Hello world"
+        assert msg.message_type == "text"
 
-    @pytest.mark.django_db
-    def test_send_message_exception(self, factory, view):
-        """Проверка исключения при отправке сообщения."""
-        invalid_payload = {"receiverId": "not_int", "text": ""}
-        request = factory.post("/send-message/", invalid_payload, format="json")
+    def test_send_file_message(self, factory, view, user, chat):
+        file = SimpleUploadedFile("file.txt", b"hello file", content_type="text/plain")
+
+        request = factory.post(
+            "/messages/send/",
+            {
+                "text": "file msg",
+                "receiverId": 2,
+                "files": file,
+            },
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_201_CREATED
+
+        msg = Message.objects.first()
+        assert msg.message_type == "file"
+        assert MessageAttachment.objects.filter(message=msg).exists()
+
+    def test_send_image_message(self, factory, view, user, chat):
+        image = SimpleUploadedFile(
+            "image.png", b"fake-image-content", content_type="image/png"
+        )
+
+        request = factory.post(
+            "/messages/send/",
+            {
+                "text": "image msg",
+                "receiverId": 2,
+                "files": image,
+            },
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_201_CREATED
+
+        msg = Message.objects.first()
+        assert msg.message_type == "image"
+
+        attachment = MessageAttachment.objects.first()
+        assert attachment.file_type == "image"
+
+    def test_send_sticker_message(self, factory, view, user, chat):
+        sticker = SimpleUploadedFile(
+            "sticker.webp", b"fake-sticker-content", content_type="sticker/webp"
+        )
+
+        request = factory.post(
+            "/messages/send/",
+            {
+                "text": "sticker msg",
+                "receiverId": 2,
+                "files": sticker,
+            },
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_201_CREATED
+
+        msg = Message.objects.first()
+        assert msg.message_type == "file"
+
+        attachment = MessageAttachment.objects.first()
+        assert attachment.file_type == "sticker"
+
+    def test_send_video_message(self, factory, view, user, chat):
+        video = SimpleUploadedFile(
+            "video.mp4", b"fake-video-content", content_type="video/mp4"
+        )
+
+        request = factory.post(
+            "/messages/send/",
+            {
+                "text": "sticker msg",
+                "receiverId": 2,
+                "files": video,
+            },
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_201_CREATED
+
+        msg = Message.objects.first()
+        assert msg.message_type == "file"
+
+        attachment = MessageAttachment.objects.first()
+        assert attachment.file_type == "video"
+
+    def test_send_audio_message(self, factory, view, user, chat):
+        audio = SimpleUploadedFile(
+            "audio.mp3", b"fake-audio-content", content_type="audio/mp3"
+        )
+
+        request = factory.post(
+            "/messages/send/",
+            {
+                "text": "sticker msg",
+                "receiverId": 2,
+                "files": audio,
+            },
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_201_CREATED
+
+        msg = Message.objects.first()
+        assert msg.message_type == "file"
+
+        attachment = MessageAttachment.objects.first()
+        assert attachment.file_type == "audio"
+
+    def test_invalid_serializer_returns_400(self, factory, view, user):
+        request = factory.post(
+            "/messages/send/",
+            {},
+        )
+        force_authenticate(request, user=user)
+
         response = view(request)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert "receiverId" in response.data or "text" in response.data
+
+
+@pytest.mark.django_db
+class TestAddReactionView:
+
+    @pytest.fixture
+    def factory(self):
+        return APIRequestFactory()
+
+    @pytest.fixture
+    def view(self):
+        return AddReactionView.as_view()
+
+    @pytest.fixture
+    def user(self):
+        return User.objects.create_user(username="user1", password="pass")
+
+    @pytest.fixture
+    def chat(self, user):
+        chat = Chat.objects.create(type=Chat.PRIVATE)
+        ChatParticipant.objects.create(chat=chat, user_id=user.id)
+        return chat
+
+    @pytest.fixture
+    def message(self, chat, user):
+        return Message.objects.create(
+            chat=chat, sender_id=user.id, message_type="text", text="Hello"
+        )
+
+    def test_add_reaction_created(self, factory, view, user, message):
+        request = factory.post(
+            "/reaction/", {"message_id": message.id, "reaction_type": "like"}
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["status"] == "ok"
+
+        reaction = Reaction.objects.first()
+        assert reaction is not None
+        assert reaction.message_id == message.id
+        assert reaction.user_id == user.id
+        assert reaction.reaction_type == "like"
+
+    def test_add_reaction_updates_existing(self, factory, view, user, message):
+        Reaction.objects.create(message=message, user_id=user.id, reaction_type="like")
+
+        request = factory.post(
+            "/reaction/", {"message_id": message.id, "reaction_type": "dislike"}
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_200_OK
+
+        reaction = Reaction.objects.get(message=message, user_id=user.id)
+        assert reaction.reaction_type == "dislike"
+
+    def test_add_reaction_message_not_found(self, factory, view, user):
+        request = factory.post(
+            "/reaction/", {"message_id": 999999, "reaction_type": "like"}
+        )
+        force_authenticate(request, user=user)
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
 @pytest.mark.django_db
@@ -74,105 +259,85 @@ class TestMessageHistoryView:
 
     @pytest.fixture
     def factory(self):
-        """RequestFactory для создания запросов."""
-        return RequestFactory()
+        return APIRequestFactory()
 
     @pytest.fixture
     def view(self):
-        """Экземпляр view."""
         return MessageHistoryView.as_view()
 
     @pytest.fixture
-    def user_id(self):
-        return 1
+    def user(self):
+        return User.objects.create_user(username="user1", password="pass")
 
     @pytest.fixture
-    def private_chat(self):
-        """Создание приватного чат в БД."""
+    def chat(self, user):
         chat = Chat.objects.create(type=Chat.PRIVATE)
+        ChatParticipant.objects.create(chat=chat, user_id=user.id)
         return chat
 
     @pytest.fixture
-    def chat_with_participant(self, private_chat, user_id):
-        """Проверка чата, где user_id является участником."""
-        ChatParticipant.objects.create(chat=private_chat, user_id=user_id)
-        return private_chat
-
-    @pytest.fixture
-    def messages_in_chat(self, chat_with_participant, user_id):
-        """Создание нескольких сообщений в чате."""
+    def messages(self, chat, user):
         msgs = []
         for i in range(5):
             msg = Message.objects.create(
-                chat=chat_with_participant,
-                sender_id=user_id,
-                receiver_id=2,
-                text=f"Message {i}",
+                chat=chat, sender_id=user.id, message_type="Text", text=f"Message {i}"
             )
             msgs.append(msg)
         return msgs
 
-    def test_get_messages_user_has_no_access_returns_403(
-        self, factory, view, private_chat
-    ):
-        """Проверка пользователя не участника чата."""
+    def test_get_messages_success(self, factory, view, user, chat, messages):
 
-        request = factory.get("/history/", {"chatId": private_chat.id})
-        response = view(request)
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-        assert response.data == {"error": "No access"}
+        request = factory.get("/messages/history/", {"chatId": chat.id})
 
-    def test_get_messages_user_has_access_returns_messages(
-        self, factory, view, chat_with_participant, messages_in_chat
-    ):
-        """При доступе возвращаются сообщения, отсортированные по убыванию created_at, с учётом limit/offset"""
-
-        request = factory.get("/history/", {"chatId": chat_with_participant.id})
+        request.user = user  # важно, view не использует auth_classes
         response = view(request)
 
         assert response.status_code == status.HTTP_200_OK
-
         assert len(response.data) == 5
 
-        expected_ids = [msg.id for msg in reversed(messages_in_chat)]
-        returned_ids = [msg["id"] for msg in response.data]
-        assert returned_ids == expected_ids
+    def test_access_denied_if_not_participant(self, factory, view, user):
 
-    def test_get_messages_with_limit_offset(
-        self, factory, view, chat_with_participant, messages_in_chat
-    ):
-        """Проверка пагинации через limit и offset."""
-        request = factory.get(
-            "/history/", {"chatId": chat_with_participant.id, "limit": 2, "offset": 1}
-        )
+        chat = Chat.objects.create(type=Chat.PRIVATE)
+
+        request = factory.get("/messages/history/", {"chatId": chat.id})
+        request.user = user
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.data["error"] == "No access"
+
+    def test_limit_pagination(self, factory, view, user, chat, messages):
+
+        request = factory.get("/messages/history/", {"chatId": chat.id, "limit": 2})
+        request.user = user
+
         response = view(request)
 
         assert response.status_code == status.HTTP_200_OK
         assert len(response.data) == 2
 
-        expected = [
-            {"id": messages_in_chat[-2].id, "text": "Message 3"},
-            {"id": messages_in_chat[-3].id, "text": "Message 2"},
-        ]
-        assert response.data[0]["id"] == expected[0]["id"]
-        assert response.data[1]["id"] == expected[1]["id"]
+    def test_offset_pagination(self, factory, view, user, chat, messages):
 
-    def test_get_messages_limit_exceeds_total(
-        self, factory, view, chat_with_participant, messages_in_chat
-    ):
-        """Проверка если limit больше количества сообщений."""
         request = factory.get(
-            "/history/", {"chatId": chat_with_participant.id, "limit": 100}
+            "/messages/history/", {"chatId": chat.id, "limit": 2, "offset": 1}
         )
-        response = view(request)
-        assert len(response.data) == 5
+        request.user = user
 
-    def test_get_messages_offset_beyond_total_returns_empty(
-        self, factory, view, chat_with_participant, messages_in_chat
-    ):
-        """Проверка если offset за пределами количества сообщений."""
-        request = factory.get(
-            "/history/", {"chatId": chat_with_participant.id, "offset": 10}
-        )
         response = view(request)
-        assert response.data == []
+
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.data) == 2
+
+    def test_messages_order_desc(self, factory, view, user, chat, messages):
+        request = factory.get("/messages/history/", {"chatId": chat.id})
+        request.user = user
+
+        response = view(request)
+
+        assert response.status_code == status.HTTP_200_OK
+
+        texts = [m["text"] for m in response.data]
+        expected = sorted([m.text for m in messages], reverse=True)
+
+        assert texts == expected

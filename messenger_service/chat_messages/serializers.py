@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Message
+from .models import Message, MessageAttachment
 
 
 class SendMessageSerializer(serializers.Serializer):
@@ -7,11 +7,17 @@ class SendMessageSerializer(serializers.Serializer):
     text = serializers.CharField()
 
 
+class AttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MessageAttachment
+        fields = ["id", "file", "file_type"]
+
+
 class MessageSerializer(serializers.ModelSerializer):
 
     senderId = serializers.IntegerField(source="sender_id")
     chatId = serializers.IntegerField(source="chat_id")
-    receiverId = serializers.IntegerField(source="receiver_id")
+    attachments = AttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model = Message
@@ -19,7 +25,7 @@ class MessageSerializer(serializers.ModelSerializer):
             "id",
             "chatId",
             "senderId",
-            "receiverId",
+            "attachments",
             "text",
             "created_at",
         ]

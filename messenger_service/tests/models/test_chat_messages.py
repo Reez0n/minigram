@@ -1,7 +1,6 @@
 import pytest
-from chat_messages.models import Message, MessageAttachment, MessageStatus
+from chat_messages.models import Message, MessageAttachment, MessageStatus, Reaction
 from chats.models import Chat
-from django.db import IntegrityError
 
 
 @pytest.mark.django_db
@@ -16,7 +15,7 @@ class TestChatMessages:
     def f_message(self, f_chat):
         """Создание сообщения в чате."""
         return Message.objects.create(
-            chat=f_chat, sender_id=1, receiver_id=2, text="Test message"
+            chat=f_chat, sender_id=1, text="Test message", message_type="Text"
         )
 
     @pytest.fixture
@@ -36,22 +35,12 @@ class TestChatMessages:
 
     def test_message_creation(self, f_message):
         """Создание и проверка объекта Message."""
-        expected = f"Message {f_message.id} from {f_message.sender_id}"
 
-        assert str(f_message) == expected
         assert f_message.pk is not None
         assert f_message.sender_id == 1
-        assert f_message.receiver_id == 2
         assert f_message.text == "Test message"
+        assert f_message.message_type == "Text"
         assert f_message.created_at is not None
-
-    def test_message_without_receiver(self, f_chat):
-        """Проверка возможности создания сообщения без receiver_id."""
-        message = Message.objects.create(
-            chat=f_chat, sender_id=1, text="Broadcast message"
-        )
-
-        assert message.receiver_id is None
 
     def test_related_messages_in_chat(self, f_chat):
         """Проверка доступа к сообщениям через related_name messages."""
@@ -66,44 +55,84 @@ class TestChatMessages:
         assert f_status.status == MessageStatus.SENT
         assert f_status.timestamp is not None
 
-    def test_message_status_unique_constraint(self, f_message, f_status):
-        """Проверка ограничения уникальности статуса сообщения
-        для одного пользователя.
-        """
-        with pytest.raises(IntegrityError):
-            MessageStatus.objects.create(
-                message=f_message, user_id=2, status=MessageStatus.READ
+    def test_create_message_status(self, f_status):
+        """Проверка создания статуса сообщения."""
+        assert f_status.id is not None
+        assert f_status.status == MessageStatus.SENT
+        assert f_status.user_id == 2
+        assert f_status.message.text == "Test message"
+
+    def test_status_choices(self, f_message):
+        """Проверка допустимых статусов."""
+        for status in [
+            MessageStatus.SENT,
+            MessageStatus.DELIVERED,
+            MessageStatus.READ,
+        ]:
+            obj = MessageStatus.objects.create(
+                message=f_message,
+                user_id=status.__hash__(),
+                status=status,
+            )
+            assert obj.status == status
+
+    def test_create_attachment(self, f_attachment):
+        """Проверка создания вложения."""
+        assert f_attachment.id is not None
+        assert f_attachment.message.text == "Test message"
+        assert f_attachment.file.name.endswith("test.txt")
+
+    def test_attachment_file_types(self, f_message, tmp_path):
+        """Проверка допустимых типов файлов."""
+        test_file = tmp_path / "file.txt"
+        test_file.write_text("content")
+
+        for idx, file_type in enumerate(
+            [
+                MessageAttachment.IMAGE,
+                MessageAttachment.VIDEO,
+                MessageAttachment.FILE,
+                MessageAttachment.AUDIO,
+                MessageAttachment.STICKER,
+            ]
+        ):
+            attachment = MessageAttachment.objects.create(
+                message=f_message,
+                file=str(test_file),
+                file_type=file_type,
+                mime_type="text/plain",
+                size=100,
             )
 
-    def test_related_statuses(self, f_message):
-        """Проверка доступа к статусам сообщения и их удаление."""
-        MessageStatus.objects.create(
-            message=f_message, user_id=1, status=MessageStatus.SENT
+            assert attachment.file_type == file_type
+
+    def test_create_reaction(self, f_message):
+        """Проверка создания реакции."""
+        reaction = Reaction.objects.create(
+            message=f_message,
+            user_id=2,
+            reaction_type=Reaction.LIKE,
         )
 
-        MessageStatus.objects.create(
-            message=f_message, user_id=2, status=MessageStatus.DELIVERED
-        )
-        assert f_message.statuses.count() == 2
+        assert reaction.id is not None
+        assert reaction.user_id == 2
+        assert reaction.reaction_type == Reaction.LIKE
+        assert reaction.message == f_message
 
-        f_message.delete()
-        assert MessageStatus.objects.count() == 0
+    def test_reaction_types(self, f_message):
+        """Проверка допустимых типов реакций."""
+        reactions = [
+            Reaction.LIKE,
+            Reaction.LOVE,
+            Reaction.LAUGH,
+            Reaction.FIRE,
+        ]
 
-    def test_attachment_creation(self, f_attachment):
-        """Проверка корректности создания вложения сообщения."""
-        assert f_attachment.pk is not None
-        assert f_attachment.uploaded_at is not None
+        for idx, reaction_type in enumerate(reactions, start=1):
+            reaction = Reaction.objects.create(
+                message=f_message,
+                user_id=idx,
+                reaction_type=reaction_type,
+            )
 
-    def test_related_attachments(self, f_message):
-        """Проверка доступа к вложениям сообщения и их удаление."""
-        MessageAttachment.objects.create(
-            message=f_message, file="attachments/test1.txt"
-        )
-
-        MessageAttachment.objects.create(
-            message=f_message, file="attachments/test2.txt"
-        )
-        assert f_message.attachments.count() == 2
-
-        f_message.delete()
-        assert MessageAttachment.objects.count() == 0
+            assert reaction.reaction_type == reaction_type

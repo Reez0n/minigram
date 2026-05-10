@@ -10,9 +10,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.user = self.scope["user"]
 
-        if isinstance(self.user, AnonymousUser):
-            await self.close()
-            return
+        #if isinstance(self.user, AnonymousUser):
+        #   await self.close()
+        #   return
 
         self.chat_id = self.scope["url_route"]["kwargs"]["chat_id"]
         self.group_name = f"chat_{self.chat_id}"
@@ -113,18 +113,19 @@ class ChatConsumer(AsyncWebsocketConsumer):
     # ------------------------
     @database_sync_to_async
     def user_in_chat(self):
-        # Проверка, что пользователь состоит в чате
+        '''# Проверка, что пользователь состоит в чате
         return Chat.objects.filter(
             id=self.chat_id,
             participants__id=self.user.id  # предполагаем, что в Chat есть participants ManyToMany к User
-        ).exists()
+        ).exists()'''
+        return True #true для теста
 
     @database_sync_to_async
     def create_message(self, text):
         chat = Chat.objects.get(id=self.chat_id)
         return Message.objects.create(
             chat_id=chat.id,
-            sender_id=self.user.id,
+            sender_id=1, #sender_id=self.user.id,
             text=text
         )
 

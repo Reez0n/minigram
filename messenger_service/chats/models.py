@@ -17,6 +17,9 @@ class Chat(models.Model):
         default=PRIVATE
     )
 
+    title = models.CharField(max_length=255, null=True, blank=True)
+    avatar = models.ImageField(upload_to="chat_avatars/", null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

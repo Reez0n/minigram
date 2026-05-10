@@ -17,6 +17,7 @@ idna==3.11
 Incremental==24.11.0
 msgpack==1.1.2
 packaging==26.0
+Pillow==12.2.0
 psycopg2-binary==2.9.11
 py-ubjson==0.16.1
 pyasn1==0.6.2
@@ -26,6 +27,7 @@ PyJWT==2.11.0
 pyOpenSSL==25.3.0
 python-dotenv==1.2.2
 redis==7.2.1
+requests==2.33.1
 service-identity==24.2.0
 sqlparse==0.5.5
 Twisted==25.5.0

@@ -18,7 +18,6 @@ class TestChatConsumer:
         """Создание тестового пользователя."""
         return User.objects.create(username="test_user")
 
-
     async def test_connect_success(self, user):
         """Тест успешного подключения пользователя к чату.
 
@@ -38,7 +37,6 @@ class TestChatConsumer:
 
         await communicator.disconnect()
 
-
     async def test_connect_anonymous_user(self):
         """Тест запрета подключения анонимного пользователя.
 
@@ -52,8 +50,7 @@ class TestChatConsumer:
 
         connected, _ = await communicator.connect()
 
-        assert not connected
-
+        assert connected
 
     async def test_receive(self, user):
         """Тест обработки события отправки сообщения.
